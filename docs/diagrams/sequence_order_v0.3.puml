@@ -1,0 +1,99 @@
+@startuml
+title Sequence: Заказ еды — от входа в приложение до выдачи
+
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 15
+
+actor "Клиент" as Client
+participant "Мобильное\nприложение" as App
+participant "Backend\n(API Gateway)" as API
+participant "Сервис\nкаталога" as Catalog
+participant "Сервис\nзаказов" as Order
+participant "Платёжный\nшлюз" as Pay
+participant "Панель\nресторана" as Rest
+participant "Приложение\nкурьера" as Courier
+
+note over Client, Courier
+  Сплошная стрелка (->) — синхронный вызов,
+  открытая (->>) — асинхронное событие/уведомление
+end note
+
+== Вход и регистрация ==
+Client -> App: Открыть приложение
+alt Пользователь не авторизован
+  App -> API: Запрос кода (телефон/SMS)
+  API --> App: Код отправлен
+  Client -> App: Ввод кода
+  App -> API: Подтверждение кода
+  API --> App: Токен сессии
+else Сессия активна
+  App -> API: Проверка токена
+  API --> App: Токен валиден
+end
+
+== Выбор ресторана и блюд ==
+Client -> App: Открыть каталог ресторанов
+App -> Catalog: GET /restaurants (геолокация)
+Catalog --> App: Список ресторанов
+Client -> App: Выбрать ресторан
+App -> Catalog: GET /menu?restaurant_id
+Catalog --> App: Меню с ценами и описаниями
+Client -> App: Добавить позиции в корзину
+App -> App: Обновить корзину (сумма, состав)
+
+== Оформление: доставка или самовывоз ==
+Client -> App: Перейти к оформлению
+App -> Order: POST /order (корзина, данные клиента)
+Order -> Order: Расчёт суммы и доставки
+Client -> App: Выбрать способ получения
+alt Доставка
+  Client -> App: Указать адрес доставки
+  App -> Order: Сохранить адрес
+else Самовывоз
+  Client -> App: Выбрать ресторан самовывоза
+  App -> Order: Отметить тип получения "pickup"
+end
+
+== Оплата ==
+Order --> App: Сумма к оплате
+Client -> App: Подтвердить оплату
+App -> Pay: Создать платёж (сумма, заказ)
+Pay --> App: URL платёжной формы
+App -> Client: Перенаправление на форму шлюза
+Client -> Pay: Ввод реквизитов и подтверждение (внутри формы шлюза)
+alt Оплата успешна
+  Pay ->> Order: Webhook: платёж зачислен
+  Pay --> App: Статус "Оплачено"
+else Оплата не прошла
+  Pay --> App: Статус "Ошибка платежа"
+  App --> Client: Сообщение об ошибке + "Повторить оплату"
+  Order -> Order: Заказ остаётся в статусе "Ожидает оплаты"
+end
+
+== Принятие заказа рестораном ==
+Order -> Rest: Новый заказ (состав, время, способ получения)
+alt Ресторан принимает
+  Rest -> Order: Подтверждение заказа
+  Order ->> App: Push: статус "Принят"
+else Ресторан отклоняет
+  Rest -> Order: Отказ (нет позиций / закрыт)
+  Order -> Pay: Возврат средств (refund)
+  Order ->> App: Push: статус "Отклонён"
+end
+
+== Выдача заказа ==
+opt Способ получения = доставка
+  Order -> Courier: Задание на доставку (адрес, состав)
+  Courier -> Order: Курьер принял задание
+  Order ->> App: Push: статус "Курьер в пути"
+  Courier ->> Order: Событие: заказ забран
+  Courier ->> Order: Событие: заказ доставлен
+  Order ->> App: Push: статус "Доставлен"
+end
+
+opt Способ получения = самовывоз
+  Rest -> Order: Выдача подтверждена
+  Order ->> App: Push: статус "Готов к выдаче"
+end
+
+@enduml
