@@ -13,7 +13,7 @@
 
 ### Sequence: заказ от входа в приложение до выдачи
 
-<img src="docs/diagrams/sequence_order_v0.3.png" width="700">
+![Sequence заказа](docs/diagrams/sequence_order_v0.3.png)
 
 ### Sequence: аналитика для владельца (отдельный прецедент)
 
