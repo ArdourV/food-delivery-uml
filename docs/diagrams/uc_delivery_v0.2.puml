@@ -1,0 +1,46 @@
+@startuml
+title Use Case: Сервис доставки еды
+
+left to right direction
+skinparam usecaseBackgroundColor #F5F7FA
+skinparam actorStyle awesome
+skinparam linetype polyline
+
+actor "Клиент" as Client
+actor "Платёжный шлюз\n(внешняя система)" as PayGW
+actor "Сотрудник\nресторана" as Staff
+actor "Курьер" as Courier
+actor "Владелец" as Owner
+
+rectangle "Сервис доставки еды" {
+  usecase "Создать аккаунт и войти" as UC1
+  usecase "Просмотреть каталог\nресторанов и блюд" as UC2
+  usecase "Оформить заказ" as UC3
+  usecase "Оплатить заказ" as UC4
+  usecase "Повторить оплату" as UC5
+  usecase "Управлять заказами\n(принятие, отклонение,\nподтверждение выдачи)" as UC6
+  usecase "Доставить заказ\n(обновлять статус)" as UC7
+  usecase "Просмотреть\nаналитику сети" as UC8
+}
+
+Client -- UC1
+Client -- UC2
+Client -- UC3
+Client -- UC4
+Client -- UC5
+
+UC3 ..> UC1 : <<include>>
+UC3 ..> UC2 : <<include>>
+UC3 ..> UC4 : <<include>>
+UC5 ..> UC4 : <<extend>>
+
+UC4 -- PayGW
+Staff -- UC6
+Courier -- UC7
+Owner -- UC8
+
+' скрытые рёбра: подтягивают шлюз к оплате и не рисуются
+UC4 -[hidden]- UC8
+UC5 -[hidden]- UC6
+
+@enduml
