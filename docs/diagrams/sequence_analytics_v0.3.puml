@@ -1,0 +1,25 @@
+@startuml
+title Sequence: Аналитика для владельца (отдельный прецедент)
+
+skinparam sequenceMessageAlign center
+
+actor "Владелец" as Owner
+participant "Сервис\nзаказов" as Order
+participant "Брокер\nсообщений" as Bus
+participant "Сервис\nаналитики" as Analytics
+participant "Дашборд\nвладельца" as Dash
+
+== Публикация событий (асинхронная) ==
+Order ->> Bus: Событие: заказ создан
+Order ->> Bus: Событие: заказ оплачен
+Order ->> Bus: Событие: заказ доставлен
+Bus ->> Analytics: Доставка события подписчику
+Analytics -> Analytics: Агрегация: выручка, заказы, топ-позиции
+
+== Просмотр отчёта ==
+Owner -> Dash: Открыть дашборд
+Dash -> Analytics: Запрос агрегатов
+Analytics --> Dash: Метрики
+Dash --> Owner: Отчёт
+
+@enduml
